@@ -296,7 +296,7 @@ export function drawGroundLayer(map: MidwayMap, wanted: number): GroundLayer {
   for (const path of map.paths) poly(ctx, rectPoints(path, 3), palette.grassEdge);
   for (const path of map.paths) poly(ctx, rectPoints(path), palette.path);
 
-  // Tufts of grass.
+  // Little drifts in the snow.
   ctx.strokeStyle = palette.grassDark;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -336,6 +336,9 @@ function tree(ctx: Ctx, x: number, y: number) {
   oval(ctx, px, py - 20, 11, 11, palette.hedgeDark);
   oval(ctx, px - 2, py - 22, 9, 9, palette.hedge);
   oval(ctx, px - 4, py - 25, 4, 4, palette.hedgeLight);
+  // Snow settled on top.
+  oval(ctx, px, py - 28, 8, 4, palette.snowShade);
+  oval(ctx, px - 1, py - 29, 6, 3, palette.snow);
 }
 
 function hedge(ctx: Ctx, area: Rect) {
@@ -347,7 +350,7 @@ function hedge(ctx: Ctx, area: Rect) {
     area.h - 0.3,
     0,
     9,
-    palette.hedgeLight,
+    palette.snow,
     palette.hedge,
     palette.hedgeDark,
   );
@@ -1706,6 +1709,38 @@ export function drawCloud(ctx: Ctx, x: number, y: number, size: number) {
   ctx.beginPath();
   ctx.roundRect(x - 30 * size, y, 60 * size, 4 * size, 2 * size);
   ctx.fill();
+}
+
+export interface Snowflake {
+  x: number;
+  y: number;
+  size: number;
+  speed: number;
+}
+
+/**
+ * Snow falling over the whole view, in screen pixels. Each flake's x and y are
+ * fractions of the view; `t` moves them down and sways them, wrapping round.
+ */
+export function drawSnow(
+  ctx: Ctx,
+  flakes: readonly Snowflake[],
+  t: number,
+  width: number,
+  height: number,
+) {
+  ctx.fillStyle = palette.snow;
+  ctx.globalAlpha = 0.85;
+  ctx.beginPath();
+  for (const f of flakes) {
+    const y = (((f.y * height + t * f.speed) % height) + height) % height;
+    const sway = Math.sin(t * 0.8 + f.x * 20) * 6;
+    const x = (((f.x * width + sway) % width) + width) % width;
+    ctx.moveTo(x + f.size, y);
+    ctx.arc(x, y, f.size, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  ctx.globalAlpha = 1;
 }
 
 export interface Floater {

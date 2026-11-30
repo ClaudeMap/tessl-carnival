@@ -12,6 +12,7 @@ import {
   drawField,
   drawGroundLayer,
   drawProp,
+  drawSnow,
   drawWalker,
   groundBounds,
   HORIZON,
@@ -22,6 +23,7 @@ import {
   type Box,
   type Cloud,
   type Floater,
+  type Snowflake,
   type GroundLayer,
 } from './render';
 import {
@@ -106,6 +108,12 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     speed: 3 + Math.random() * 4,
   }));
   const floaters: Floater[] = [];
+  const flakes: Snowflake[] = Array.from({ length: 140 }, () => ({
+    x: Math.random(),
+    y: Math.random(),
+    size: 0.8 + Math.random() * 1.6,
+    speed: 18 + Math.random() * 30,
+  }));
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let nextFloater = 2;
   let inReach: BoothSlot | undefined;
@@ -377,6 +385,10 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     if (onScreen(archBounds(map))) faded(archBounds(map), Infinity, () => drawArch(ctx, map, t));
     drawBunting(ctx, map, t, visible);
     drawFloaters(ctx, floaters);
+
+    // Snow falling in front of everything, still when motion is reduced.
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawSnow(ctx, flakes, calm ? 0 : t, canvas.clientWidth, canvas.clientHeight);
 
     // The prompt over the booth in reach, at full resolution.
     if (inReach?.gameId) {
