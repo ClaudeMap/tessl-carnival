@@ -2,6 +2,15 @@ import { canvasFont, theme } from '../carnival';
 import bannerUrl from './aidevcon-banner.png';
 import { palette } from './palette';
 import {
+  AURORA_BANDS,
+  auroraTop,
+  crystalAt,
+  twinkle,
+  type Crystal,
+  type SleighSpot,
+  type Star,
+} from './wonderland';
+import {
   CART_KINDS,
   SANTAS,
   skaterAt,
@@ -320,6 +329,11 @@ export function drawGroundLayer(map: MidwayMap, wanted: number): GroundLayer {
   // Trees out in the field behind the midway.
   for (let i = 0; i < map.width; i += 2) tree(ctx, i + 0.5 + hash(i, 1) * 0.6, -1.4 - hash(i, 2));
   for (let i = 2; i < map.height; i += 2) tree(ctx, -1.4 - hash(1, i), i + 0.5 + hash(2, i) * 0.6);
+  // Snowmen standing guard between the trees and the hedge.
+  for (let i = 3; i < map.width - 1; i += 5)
+    snowman(ctx, i + hash(i, 3) * 0.8, -0.55, palette.scarf[i % palette.scarf.length]);
+  for (let i = 4; i < map.height - 1; i += 6)
+    snowman(ctx, -0.55, i + hash(4, i) * 0.8, palette.scarf[(i + 1) % palette.scarf.length]);
 
   hedge(ctx, { x: 0, y: 0, w: map.width, h: 1 });
   hedge(ctx, { x: 0, y: 0, w: 1, h: map.height });
@@ -348,17 +362,120 @@ function tree(ctx: Ctx, x: number, y: number) {
 }
 
 function hedge(ctx: Ctx, area: Rect) {
-  box(
+  const x = area.x + 0.15;
+  const y = area.y + 0.15;
+  const w = area.w - 0.3;
+  const d = area.h - 0.3;
+  box(ctx, x, y, w, d, 0, 9, palette.snow, palette.hedge, palette.hedgeDark);
+  // Icicles hanging from the snow along both front faces.
+  icicles(ctx, [x, y + d], [x + w, y + d], 9, Math.round(w * 4));
+  icicles(ctx, [x + w, y + d], [x + w, y], 9, Math.round(d * 4));
+}
+
+/** A row of icicles hanging from a top edge `z` pixels up, `count` of them. */
+function icicles(ctx: Ctx, from: Pt, to: Pt, z: number, count: number) {
+  if (count < 1) return;
+  const path = new Path2D();
+  const shine = new Path2D();
+  for (let i = 0; i < count; i++) {
+    const [ax, ay] = at(lerp(from[0], to[0], i / count), lerp(from[1], to[1], i / count), z);
+    const [bx, by] = at(
+      lerp(from[0], to[0], (i + 1) / count),
+      lerp(from[1], to[1], (i + 1) / count),
+      z,
+    );
+    const long = 2 + hash(Math.round(ax), Math.round(ay), 7) * 5;
+    const tipX = (ax + bx) / 2;
+    const tipY = (ay + by) / 2 + long;
+    path.moveTo(ax, ay);
+    path.lineTo(bx, by);
+    path.lineTo(tipX, tipY);
+    path.closePath();
+    shine.moveTo(ax + (bx - ax) * 0.3, ay + (by - ay) * 0.3);
+    shine.lineTo(tipX, tipY - long * 0.3);
+  }
+  ctx.fillStyle = palette.icicle;
+  ctx.fill(path);
+  ctx.strokeStyle = palette.icicleShade;
+  ctx.lineWidth = 0.6;
+  ctx.stroke(shine);
+}
+
+/** A snowman with a coal-button coat, a carrot nose, a scarf and a top hat. */
+function snowman(ctx: Ctx, x: number, y: number, scarf: string) {
+  const [px, py] = at(x, y);
+  oval(ctx, px + 4, py + 1, 10, 4, palette.shadow);
+  oval(ctx, px, py - 7, 9, 8, palette.snowShade);
+  oval(ctx, px - 1, py - 8, 8, 7, palette.snow);
+  oval(ctx, px, py - 19, 6.5, 6, palette.snowShade);
+  oval(ctx, px - 0.6, py - 19.6, 5.8, 5.4, palette.snow);
+  oval(ctx, px, py - 28, 5, 4.6, palette.snowShade);
+  oval(ctx, px - 0.5, py - 28.4, 4.4, 4.2, palette.snow);
+  for (const b of [-21, -17, -9, -5]) oval(ctx, px, py + b, 0.9, 0.9, palette.coal);
+  oval(ctx, px - 1.8, py - 29.5, 0.7, 0.7, palette.coal);
+  oval(ctx, px + 1.4, py - 29.5, 0.7, 0.7, palette.coal);
+  poly(
     ctx,
-    area.x + 0.15,
-    area.y + 0.15,
-    area.w - 0.3,
-    area.h - 0.3,
-    0,
-    9,
-    palette.snow,
-    palette.hedge,
-    palette.hedgeDark,
+    [
+      [px, py - 28.4],
+      [px, py - 27.2],
+      [px - 6, py - 27.6],
+    ],
+    palette.carrot,
+  );
+  // Stick arms.
+  stroke(
+    ctx,
+    [
+      [px - 5, py - 20],
+      [px - 12, py - 25],
+      [px - 14, py - 24],
+    ],
+    palette.woodDark,
+    1,
+  );
+  stroke(
+    ctx,
+    [
+      [px + 5, py - 20],
+      [px + 11, py - 26],
+    ],
+    palette.woodDark,
+    1,
+  );
+  // The scarf, with one end hanging down.
+  oval(ctx, px, py - 24, 5, 1.6, scarf);
+  poly(
+    ctx,
+    [
+      [px + 1.5, py - 24],
+      [px + 4, py - 24],
+      [px + 4.5, py - 18],
+      [px + 2.5, py - 18],
+    ],
+    scarf,
+  );
+  // The top hat.
+  oval(ctx, px, py - 32, 6, 1.6, palette.coal);
+  poly(
+    ctx,
+    [
+      [px - 3.6, py - 32],
+      [px + 3.6, py - 32],
+      [px + 3.4, py - 39],
+      [px - 3.4, py - 39],
+    ],
+    palette.coal,
+  );
+  poly(
+    ctx,
+    [
+      [px - 3.6, py - 33.5],
+      [px + 3.6, py - 33.5],
+      [px + 3.55, py - 35],
+      [px - 3.55, py - 35],
+    ],
+    scarf,
   );
 }
 
@@ -531,8 +648,25 @@ function roundTent(
   scallopRing(ctx, c, r * 1.12, wall, 12, 4, [colors.a, colors.b]);
   ringFlags(ctx, c, r * 1.05, wall + 2, t);
   const apex = c[1] - wall - roof;
+  snowCap(ctx, c[0], apex, r);
   knob(ctx, c[0], apex);
   flag(ctx, c[0], apex - 2, t, flagColor);
+}
+
+/** Snow settled round the top of a round roof, with icicles dripping off it. */
+function snowCap(ctx: Ctx, x: number, apex: number, r: number) {
+  const w = r * 9;
+  ctx.fillStyle = palette.snow;
+  ctx.beginPath();
+  ctx.moveTo(x, apex - 1);
+  ctx.quadraticCurveTo(x + w * 0.6, apex + 1, x + w, apex + w * 0.55);
+  for (let i = 6; i >= -6; i--) {
+    const sx = x + (i / 6) * w;
+    const sag = Math.cos((i / 6) * (Math.PI / 2)) * w * 0.25;
+    ctx.lineTo(sx, apex + w * 0.55 + sag + (i % 2 === 0 ? 2.4 : 0));
+  }
+  ctx.quadraticCurveTo(x - w * 0.6, apex + 1, x, apex - 1);
+  ctx.fill();
 }
 
 function bigTop(ctx: Ctx, prop: Prop, t: number) {
@@ -738,6 +872,9 @@ function peakedTent(ctx: Ctx, prop: Prop, t: number) {
   flags(ctx, eaveLine, t, 3.5, prop.x);
   const ridgeFront = at(x1 + 0.1, ym, wall + roof);
   const ridgeBack = at(x0 - 0.1, ym, wall + roof);
+  // Snow along the ridge, and icicles hanging from the front eave.
+  stroke(ctx, [ridgeBack, ridgeFront], palette.snow, 4);
+  icicles(ctx, [x0 - 0.1, y1 + eave], [x1 + 0.1, y1 + eave], wall - 3, 14);
   flag(ctx, ridgeBack[0], ridgeBack[1], t, palette.gold);
   flag(ctx, ridgeFront[0], ridgeFront[1], t + 1, palette.red);
 }
@@ -2196,6 +2333,234 @@ export function drawLightning(
     ctx.fillRect(0, 0, width, height);
   }
   ctx.globalAlpha = 1;
+}
+
+/**
+ * The northern lights: ribbons of colour rippling across the sky, in screen
+ * pixels. `sky` is how far down the screen the horizon is.
+ */
+export function drawAurora(ctx: Ctx, t: number, width: number, sky: number) {
+  if (sky <= 0) return;
+  const steps = 28;
+  for (let band = 0; band < AURORA_BANDS; band++) {
+    const tops = Array.from({ length: steps + 1 }, (_, i) => {
+      const x = i / steps;
+      return [x * width, auroraTop(band, x, t) * sky] as const;
+    });
+    const depth = sky * (0.18 + band * 0.04);
+    const high = Math.min(...tops.map(([, y]) => y));
+    const fade = ctx.createLinearGradient(0, high, 0, high + depth + sky * 0.1);
+    fade.addColorStop(0, palette.aurora[band % palette.aurora.length]);
+    fade.addColorStop(1, palette.auroraFade);
+    ctx.fillStyle = fade;
+    ctx.beginPath();
+    tops.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    for (let i = steps; i >= 0; i--) {
+      const [x, y] = tops[i];
+      // The curtain's hem flutters a little below its top.
+      ctx.lineTo(x, y + depth * (0.75 + Math.sin(i * 1.3 + t * 0.9 + band) * 0.25));
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+/** Stars twinkling in the sky, in screen pixels. */
+export function drawStars(ctx: Ctx, stars: readonly Star[], t: number, width: number, sky: number) {
+  if (sky <= 0) return;
+  ctx.fillStyle = palette.star;
+  for (const star of stars) {
+    ctx.globalAlpha = twinkle(t, star.seed);
+    const x = star.x * width;
+    const y = star.y * sky;
+    const r = star.size;
+    // A little four-pointed glint.
+    ctx.beginPath();
+    ctx.moveTo(x, y - r * 2);
+    ctx.lineTo(x + r * 0.5, y - r * 0.5);
+    ctx.lineTo(x + r * 2, y);
+    ctx.lineTo(x + r * 0.5, y + r * 0.5);
+    ctx.lineTo(x, y + r * 2);
+    ctx.lineTo(x - r * 0.5, y + r * 0.5);
+    ctx.lineTo(x - r * 2, y);
+    ctx.lineTo(x - r * 0.5, y - r * 0.5);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * Santa's sleigh flying across the sky behind a team of reindeer, Rudolph's
+ * nose glowing at the front and a trail of sparkles behind. In screen pixels,
+ * `scale` screen pixels to one of the sleigh's own.
+ */
+export function drawSleigh(
+  ctx: Ctx,
+  spot: SleighSpot,
+  t: number,
+  width: number,
+  sky: number,
+  scale: number,
+) {
+  const x = spot.x * width;
+  const y = spot.y * sky;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  // The sparkle trail, fading out behind the sleigh.
+  for (let i = 0; i < 14; i++) {
+    const tx = 30 + i * 7;
+    const ty = 4 + Math.sin(i * 0.9 + t * 6) * 3 + i * 0.8;
+    ctx.globalAlpha = (1 - i / 14) * twinkle(t * 3, i * 1.7);
+    oval(ctx, tx, ty, 1.6 - i * 0.08, 1.6 - i * 0.08, palette.sparkle);
+  }
+  ctx.globalAlpha = 1;
+
+  // The reindeer, two by two, bounding along in front.
+  for (let i = 0; i < 4; i++) {
+    const rx = -24 - i * 15;
+    const ry = -4 - i * 1.5 + Math.sin(t * 8 + i) * 1.5;
+    stroke(
+      ctx,
+      [
+        [-2, -2],
+        [rx + 4, ry - 1],
+      ],
+      palette.goldShade,
+      0.6,
+    );
+    const kick = Math.sin(t * 10 + i) * 2;
+    stroke(
+      ctx,
+      [
+        [rx - 3, ry + 1],
+        [rx - 5 - kick, ry + 5],
+      ],
+      palette.reindeerShade,
+      1.2,
+    );
+    stroke(
+      ctx,
+      [
+        [rx + 3, ry + 1],
+        [rx + 5 + kick, ry + 5],
+      ],
+      palette.reindeerShade,
+      1.2,
+    );
+    oval(ctx, rx, ry, 5, 2.6, palette.reindeer);
+    oval(ctx, rx - 5.5, ry - 3, 2, 1.7, palette.reindeer);
+    stroke(
+      ctx,
+      [
+        [rx - 5, ry - 4.5],
+        [rx - 4, ry - 8],
+        [rx - 6, ry - 9.5],
+      ],
+      palette.antler,
+      0.8,
+    );
+    if (i === 3) {
+      oval(ctx, rx - 7.5, ry - 3, 3.4, 3.4, palette.rudolphGlow);
+      oval(ctx, rx - 7.5, ry - 3, 1.1, 1.1, palette.rudolph);
+    }
+  }
+
+  // The sleigh: a red body on gold runners, Santa aboard with his sack.
+  stroke(
+    ctx,
+    [
+      [-6, 7],
+      [18, 7],
+      [21, 4],
+    ],
+    palette.runner,
+    1.2,
+  );
+  oval(ctx, 10, -5, 5, 5, palette.sack);
+  oval(ctx, 2, -6, 3.6, 4.4, palette.red);
+  oval(ctx, 2, -11, 2.2, 2.2, palette.skins[0]);
+  oval(ctx, 2, -9.2, 2, 1.5, palette.snow);
+  poly(
+    ctx,
+    [
+      [0, -12.4],
+      [4, -12.4],
+      [6, -15.5],
+    ],
+    palette.red,
+  );
+  oval(ctx, 6, -15.5, 0.9, 0.9, palette.snow);
+  ctx.fillStyle = palette.sleigh;
+  ctx.beginPath();
+  ctx.moveTo(-8, -6);
+  ctx.quadraticCurveTo(-6, 4, 2, 4);
+  ctx.lineTo(18, 4);
+  ctx.quadraticCurveTo(21, -2, 18, -6);
+  ctx.lineTo(10, -2);
+  ctx.lineTo(-2, -2);
+  ctx.closePath();
+  ctx.fill();
+  stroke(
+    ctx,
+    [
+      [-6, 1],
+      [18, 1],
+    ],
+    palette.runner,
+    0.8,
+  );
+  ctx.restore();
+}
+
+/** Frost creeping in from the edges of the view, in screen pixels. */
+export function drawFrost(ctx: Ctx, width: number, height: number) {
+  const r = Math.hypot(width, height) / 2;
+  const frost = ctx.createRadialGradient(width / 2, height / 2, r * 0.7, width / 2, height / 2, r);
+  frost.addColorStop(0, palette.frostClear);
+  frost.addColorStop(1, palette.frost);
+  ctx.fillStyle = frost;
+  ctx.fillRect(0, 0, width, height);
+}
+
+/**
+ * Six-armed snowflakes glittering down over the whole view, in screen pixels,
+ * all in one stroke. With `t` held still, so are they.
+ */
+export function drawCrystals(
+  ctx: Ctx,
+  crystals: readonly Crystal[],
+  t: number,
+  width: number,
+  height: number,
+) {
+  const arms = new Path2D();
+  for (const flake of crystals) {
+    const { x, y, angle } = crystalAt(flake, t, width, height);
+    const r = flake.size;
+    for (let k = 0; k < 6; k++) {
+      const a = angle + (k * Math.PI) / 3;
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      arms.moveTo(x, y);
+      arms.lineTo(x + cos * r, y + sin * r);
+      if (r > 3) {
+        // Bigger flakes get little branches on each arm.
+        const bx = x + cos * r * 0.55;
+        const by = y + sin * r * 0.55;
+        const b = r * 0.3;
+        arms.moveTo(bx + Math.cos(a + 0.8) * b, by + Math.sin(a + 0.8) * b);
+        arms.lineTo(bx, by);
+        arms.lineTo(bx + Math.cos(a - 0.8) * b, by + Math.sin(a - 0.8) * b);
+      }
+    }
+  }
+  ctx.strokeStyle = palette.crystal;
+  ctx.lineWidth = 0.9;
+  ctx.lineCap = 'round';
+  ctx.stroke(arms);
 }
 
 export interface Snowflake {
