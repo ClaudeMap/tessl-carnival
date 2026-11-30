@@ -13,6 +13,10 @@ export const palette = {
   cloud: '#f4f8fc',
   cloudShade: '#d6e2ee',
   haze: '#e2ecf5',
+  // The storm: a pale yellow bolt with a blue glow, and the flash it throws.
+  bolt: '#fffbe0',
+  boltGlow: 'rgba(170, 200, 255, 0.55)',
+  flash: '#f4f8ff',
 
   grass: '#eef4fa',
   grassDark: '#c9d8e8',

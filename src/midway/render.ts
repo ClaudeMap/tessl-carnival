@@ -2161,6 +2161,43 @@ export function drawCloud(ctx: Ctx, x: number, y: number, size: number) {
   ctx.fill();
 }
 
+/**
+ * Bolts of lightning across the sky, and the flash they light the midway with,
+ * in screen pixels. `sky` is how far down the screen the horizon is.
+ */
+export function drawLightning(
+  ctx: Ctx,
+  bolts: readonly { points: readonly { x: number; y: number }[]; glow: number }[],
+  flash: number,
+  width: number,
+  height: number,
+  sky: number,
+) {
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  for (const { points, glow } of bolts) {
+    if (glow <= 0) continue;
+    ctx.beginPath();
+    points.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(p.x * width, p.y * sky);
+      else ctx.lineTo(p.x * width, p.y * sky);
+    });
+    ctx.globalAlpha = glow;
+    ctx.strokeStyle = palette.boltGlow;
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    ctx.strokeStyle = palette.bolt;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  if (flash > 0) {
+    ctx.globalAlpha = flash * 0.35;
+    ctx.fillStyle = palette.flash;
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.globalAlpha = 1;
+}
+
 export interface Snowflake {
   x: number;
   y: number;

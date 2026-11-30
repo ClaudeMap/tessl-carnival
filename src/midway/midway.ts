@@ -12,6 +12,7 @@ import {
   drawFrontHedge,
   drawField,
   drawGroundLayer,
+  drawLightning,
   drawProp,
   drawSnow,
   drawSnowball,
@@ -32,6 +33,7 @@ import {
   type Splat,
   type GroundLayer,
 } from './render';
+import { createStorm, flashAt, litStrikes, quakeShake, updateStorm } from './storm';
 import {
   boothInReach,
   createCritters,
@@ -133,6 +135,8 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     speed: 18 + Math.random() * 30,
     ...elfLook(Math.random),
   }));
+  // Lightning and thunder overhead, and an earthquake every ten seconds.
+  const storm = createStorm(Math.random);
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let nextFloater = 2;
   let inReach: BoothSlot | undefined;
@@ -167,6 +171,37 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
   observer.observe(canvas);
   resize();
 
+  // Thunder is a low rumble of noise. Browsers only allow sound after the
+  // person has pressed a key or clicked, so the first of those wakes it.
+  let audio: AudioContext | undefined;
+  const wakeAudio = () => {
+    if (!audio && typeof AudioContext !== 'undefined') audio = new AudioContext();
+    else if (audio?.state === 'suspended') void audio.resume();
+  };
+  const rollThunder = () => {
+    if (audio?.state !== 'running') return;
+    const length = 2.5;
+    const buffer = audio.createBuffer(1, Math.floor(audio.sampleRate * length), audio.sampleRate);
+    const data = buffer.getChannelData(0);
+    let rumble = 0;
+    for (let i = 0; i < data.length; i++) {
+      rumble = (rumble + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+      data[i] = rumble * 3.5;
+    }
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    const filter = audio.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 320;
+    const gain = audio.createGain();
+    const now = audio.currentTime;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.8, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + length);
+    source.connect(filter).connect(gain).connect(audio.destination);
+    source.start(now);
+  };
+
   const play = (booth: BoothSlot | undefined) => {
     if (!booth?.gameId) return;
     returnTo = { x: player.x, y: player.y };
@@ -178,6 +213,7 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     target instanceof HTMLElement && target.closest('a, button, input, textarea, select') !== null;
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
+    wakeAudio();
     if (event.code in MOVE_KEYS) {
       keys.add(event.code);
       player.path = [];
@@ -219,6 +255,7 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
   };
 
   const onPointerDown = (event: PointerEvent) => {
+    wakeAudio();
     const point = toWorld(event);
     const booth = boothAt(point);
     if (!booth && billboardAt(point)) {
@@ -295,9 +332,12 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
   };
 
   const draw = (t: number) => {
+    // The earthquake shakes the whole view, but never when motion is reduced.
+    const shake = calm ? { x: 0, y: 0 } : quakeShake(storm.time);
+    const eye = { x: camera.x + shake.x, y: camera.y + shake.y };
     // The sky, and clouds drifting slowly behind the midway.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const horizon = (HORIZON - camera.y) * zoom;
+    const horizon = (HORIZON - eye.y) * zoom;
     const sky = ctx.createLinearGradient(0, horizon - 260 * zoom, 0, horizon);
     sky.addColorStop(0, palette.skyHigh);
     sky.addColorStop(1, palette.sky);
@@ -308,16 +348,24 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     const span = view.w + 200;
     for (const cloud of clouds) {
       const x =
-        ((((cloud.x * span - camera.x * 0.3 + (calm ? 0 : t * cloud.speed)) % span) + span) %
-          span) -
+        ((((cloud.x * span - eye.x * 0.3 + (calm ? 0 : t * cloud.speed)) % span) + span) % span) -
         100;
-      const y = HORIZON - camera.y - 50 - cloud.y * 100;
+      const y = HORIZON - eye.y - 50 - cloud.y * 100;
       drawCloud(ctx, x, y, cloud.size);
     }
 
+    // Lightning in the sky, behind the midway. With reduced motion the bolts
+    // still show, but steady and without the flash.
+    const bolts = litStrikes(storm).map(({ strike, glow }) => ({
+      points: strike.points,
+      glow: calm ? 0.8 : glow,
+    }));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawLightning(ctx, bolts, 0, canvas.clientWidth, canvas.clientHeight, Math.max(0, horizon));
+
     // Snap the camera to whole device pixels so the pre-drawn ground stays crisp.
     const k = dpr * zoom;
-    const cam = { x: Math.round(camera.x * k) / k, y: Math.round(camera.y * k) / k };
+    const cam = { x: Math.round(eye.x * k) / k, y: Math.round(eye.y * k) / k };
     const visible: Box = { left: cam.x, top: cam.y, right: cam.x + view.w, bottom: cam.y + view.h };
     ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
     drawField(ctx, visible);
@@ -430,6 +478,9 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     // Elves falling like snow in front of everything, still when motion is reduced.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawSnow(ctx, flakes, calm ? 0 : t, canvas.clientWidth, canvas.clientHeight);
+    if (!calm) {
+      drawLightning(ctx, [], flashAt(storm), canvas.clientWidth, canvas.clientHeight, 0);
+    }
 
     // The prompt over the booth in reach, at full resolution.
     if (inReach?.gameId) {
@@ -476,6 +527,7 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     for (const visitor of visitors) updateVisitor(map, visitor, dt, Math.random, strolls);
     for (const critter of critters) updateCritter(map, critter, dt, Math.random, roams);
     updateSnowfight(dt);
+    for (let i = updateStorm(storm, dt, Math.random); i > 0; i--) rollThunder();
 
     const reach = boothInReach(map, player);
     if (reach !== inReach) {
@@ -503,6 +555,7 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
       window.removeEventListener('blur', onBlur);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
+      void audio?.close();
     },
   };
 }
