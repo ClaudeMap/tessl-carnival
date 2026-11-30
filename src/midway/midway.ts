@@ -14,6 +14,7 @@ import {
   drawProp,
   drawSnow,
   drawWalker,
+  elfLook,
   groundBounds,
   HORIZON,
   label,
@@ -108,11 +109,12 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     speed: 3 + Math.random() * 4,
   }));
   const floaters: Floater[] = [];
-  const flakes: Snowflake[] = Array.from({ length: 140 }, () => ({
+  const flakes: Snowflake[] = Array.from({ length: 70 }, () => ({
     x: Math.random(),
     y: Math.random(),
     size: 0.8 + Math.random() * 1.6,
     speed: 18 + Math.random() * 30,
+    ...elfLook(Math.random),
   }));
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let nextFloater = 2;
@@ -386,7 +388,7 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     drawBunting(ctx, map, t, visible);
     drawFloaters(ctx, floaters);
 
-    // Snow falling in front of everything, still when motion is reduced.
+    // Elves falling like snow in front of everything, still when motion is reduced.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawSnow(ctx, flakes, calm ? 0 : t, canvas.clientWidth, canvas.clientHeight);
 

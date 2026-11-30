@@ -57,4 +57,8 @@ export const palette = {
   pants: ['#2d3a6b', '#3b2a4f', '#5a4a3a'],
   bunting: [colors.stripeA, colors.accent, '#2b8ccc', colors.stripeB],
   balloons: [colors.stripeA, colors.accent, '#2b8ccc', colors.water, '#f59ac0'],
+  // The elves falling with the snow: green hats, white or red bobbles, green or red tunics.
+  elfHats: ['#3f7a52', '#55946a', '#2c5e3e'],
+  elfBobbles: ['#ffffff', colors.stripeA],
+  elfTunics: ['#3f7a52', '#55946a', colors.stripeA, '#b8283a'],
 } as const;
