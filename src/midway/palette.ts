@@ -3,27 +3,29 @@ import { theme } from '../carnival';
 const { colors } = theme;
 
 /**
- * The midway map's daytime palette. Tent reds, creams and golds come from the
- * carnival theme; the sky, grass, paths and other scenery shades only the map
- * uses live here.
+ * The midway map's winter palette. Tent reds, creams and golds come from the
+ * carnival theme; the sky, snow, paths and other scenery shades only the map
+ * uses live here. The `grass` names are the open ground, now under snow.
  */
 export const palette = {
-  sky: '#38b4e6',
-  skyHigh: '#1f9bd6',
-  cloud: '#bfeafc',
-  cloudShade: '#94d8f4',
-  haze: '#5fc3b8',
+  sky: '#cfe3f2',
+  skyHigh: '#8fb4d6',
+  cloud: '#f4f8fc',
+  cloudShade: '#d6e2ee',
+  haze: '#e2ecf5',
 
-  grass: '#a5c43a',
-  grassDark: '#8aab2a',
-  grassEdge: '#7a9a22',
-  grassLight: '#b6d24c',
-  path: '#f3e28e',
-  pathShade: '#e2cd70',
-  hedge: '#6f9a2c',
-  hedgeDark: '#5a8122',
-  hedgeLight: '#86b236',
-  shadow: 'rgba(60, 90, 10, 0.28)',
+  grass: '#eef4fa',
+  grassDark: '#c9d8e8',
+  grassEdge: '#b4c6da',
+  grassLight: '#f8fbfe',
+  path: '#d9d2c4',
+  pathShade: '#c4bbaa',
+  hedge: '#3f7a52',
+  hedgeDark: '#2c5e3e',
+  hedgeLight: '#55946a',
+  snow: '#ffffff',
+  snowShade: '#dde8f3',
+  shadow: 'rgba(70, 100, 140, 0.22)',
 
   red: colors.stripeA,
   redShade: '#b8283a',
