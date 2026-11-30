@@ -8,8 +8,9 @@ const { colors } = theme;
  * uses live here. The `grass` names are the open ground, now under snow.
  */
 export const palette = {
-  sky: '#cfe3f2',
-  skyHigh: '#8fb4d6',
+  // A winter dusk: deep blue overhead, fading to a pale glow at the horizon.
+  sky: '#c4d8ee',
+  skyHigh: '#1f2c63',
   cloud: '#f4f8fc',
   cloudShade: '#d6e2ee',
   haze: '#e2ecf5',
@@ -17,6 +18,26 @@ export const palette = {
   bolt: '#fffbe0',
   boltGlow: 'rgba(170, 200, 255, 0.55)',
   flash: '#f4f8ff',
+  // The winter wonderland: the northern lights, stars, and Santa's sleigh.
+  aurora: ['rgba(110, 255, 180, 0.42)', 'rgba(100, 210, 255, 0.36)', 'rgba(205, 140, 255, 0.32)'],
+  auroraFade: 'rgba(110, 220, 255, 0)',
+  star: '#fffbe8',
+  sparkle: '#fff6c2',
+  sleigh: colors.stripeA,
+  sleighShade: '#b8283a',
+  runner: colors.accent,
+  sack: '#8a5a3b',
+  rudolph: '#ff3b3b',
+  rudolphGlow: 'rgba(255, 80, 80, 0.45)',
+  // Icicles, frost round the edges of the view, and the snowmen's carrots and coal.
+  icicle: '#eaf7ff',
+  icicleShade: '#b4d9f0',
+  frost: 'rgba(240, 248, 255, 0.6)',
+  frostClear: 'rgba(240, 248, 255, 0)',
+  crystal: '#ffffff',
+  carrot: '#f08a24',
+  coal: '#2e2420',
+  scarf: [colors.stripeA, '#2b8ccc', '#3f7a52', colors.accent],
 
   grass: '#eef4fa',
   grassDark: '#c9d8e8',

@@ -4,19 +4,24 @@ import {
   BOOTH_SIGN_HEIGHT,
   boothBounds,
   drawArch,
+  drawAurora,
   drawBooth,
   drawBunting,
   drawCloud,
   drawCritter,
+  drawCrystals,
   drawFloaters,
   drawFrontHedge,
   drawField,
+  drawFrost,
   drawGroundLayer,
   drawLightning,
   drawProp,
+  drawSleigh,
   drawSnow,
   drawSnowball,
   drawSplats,
+  drawStars,
   drawWalker,
   elfLook,
   groundBounds,
@@ -34,6 +39,7 @@ import {
   type GroundLayer,
 } from './render';
 import { createStorm, flashAt, litStrikes, quakeShake, updateStorm } from './storm';
+import { createCrystals, createStars, sleighAt } from './wonderland';
 import {
   boothInReach,
   createCritters,
@@ -135,6 +141,9 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     speed: 18 + Math.random() * 30,
     ...elfLook(Math.random),
   }));
+  // The winter wonderland: stars, glittering snowflakes and Santa's sleigh.
+  const stars = createStars(60, Math.random);
+  const crystals = createCrystals(90, Math.random);
   // Lightning and thunder overhead, and an earthquake every ten seconds.
   const storm = createStorm(Math.random);
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -344,6 +353,14 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, canvas.clientWidth, Math.max(0, horizon + 2));
 
+    // Stars and the northern lights rippling overhead, and now and then Santa's
+    // sleigh. With reduced motion the lights hold still and the sleigh stays home.
+    const skyHeight = Math.max(0, horizon);
+    drawStars(ctx, stars, calm ? 0 : t, canvas.clientWidth, skyHeight);
+    drawAurora(ctx, calm ? 0 : t, canvas.clientWidth, skyHeight);
+    const sleigh = calm ? undefined : sleighAt(t);
+    if (sleigh) drawSleigh(ctx, sleigh, t, canvas.clientWidth, skyHeight, zoom);
+
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
     const span = view.w + 200;
     for (const cloud of clouds) {
@@ -478,6 +495,8 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     // Elves falling like snow in front of everything, still when motion is reduced.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawSnow(ctx, flakes, calm ? 0 : t, canvas.clientWidth, canvas.clientHeight);
+    drawCrystals(ctx, crystals, calm ? 0 : t, canvas.clientWidth, canvas.clientHeight);
+    drawFrost(ctx, canvas.clientWidth, canvas.clientHeight);
     if (!calm) {
       drawLightning(ctx, [], flashAt(storm), canvas.clientWidth, canvas.clientHeight, 0);
     }
