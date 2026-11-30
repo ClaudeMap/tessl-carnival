@@ -51,6 +51,15 @@ export const palette = {
   closedShade: '#8a7daa',
   white: '#ffffff',
 
+  reindeer: '#8a5a3b',
+  reindeerShade: '#6e4429',
+  antler: '#e6d3b0',
+  hoof: '#2e2420',
+  horses: ['#7a4a2c', '#f2ede4', '#3a2c2c', '#c49a6c'],
+  manes: ['#3b2219', '#cfc6b6', '#1a1414', '#7a4a2c'],
+  elfGreen: '#2f9e5a',
+  elfGreenShade: '#237a45',
+
   skins: ['#f1c27d', '#c68642', '#8d5524', '#e0ac69', '#ffdbac'],
   hairs: ['#3b2219', '#1b1035', '#a55728', '#e6c35c', '#6b4429'],
   shirts: [colors.water, '#7bd389', '#b48ee0', colors.danger, '#2b8ccc', colors.stripeB],

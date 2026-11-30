@@ -513,3 +513,178 @@ export function updateVisitor(
   visitor.path = findPath(map, visitor, tile) ?? [];
   visitor.rest = 1;
 }
+
+export type CritterKind = 'reindeer' | 'horse' | 'elf';
+
+/** How fast each kind of critter runs, in tiles per second. */
+export const CRITTER_SPEED: Record<CritterKind, number> = { reindeer: 2.8, horse: 2.4, elf: 2.1 };
+/** How far, in tiles, an elf can throw a snowball. */
+export const SNOWBALL_RANGE = 5;
+/** Seconds a snowball spends in the air. */
+export const SNOWBALL_FLIGHT = 0.8;
+/** How far, in tiles, an elf strays from where its snowball fight started. */
+const ELF_ROAM = 3;
+const ELVES_PER_FIGHT = 3;
+
+export interface Critter extends Walker {
+  kind: CritterKind;
+  /** Picks a coat or a tunic. */
+  variant: number;
+  /** Seconds to wait before running off again. */
+  rest: number;
+  /** Where the critter roams round, and how far, in tiles, it strays from it. */
+  home: Point;
+  roam: number;
+  /** Seconds until an elf can throw again. */
+  reload: number;
+}
+
+export interface Snowball {
+  from: Point;
+  to: Point;
+  /** Seconds since it was thrown. */
+  age: number;
+}
+
+/** Every tile a critter can stand on, snow and paths alike. */
+export function openTiles(map: MidwayMap): Point[] {
+  const tiles: Point[] = [];
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) if (!isBlocked(map, x, y)) tiles.push({ x, y });
+  }
+  return tiles;
+}
+
+const tilesNear = (tiles: readonly Point[], home: Point, roam: number) =>
+  tiles.filter((t) => Math.hypot(t.x + 0.5 - home.x, t.y + 0.5 - home.y) <= roam);
+
+function createCritter(
+  kind: CritterKind,
+  at: Point,
+  variant: number,
+  roam: number,
+  random: () => number,
+  home = at,
+): Critter {
+  return {
+    ...createWalker(at),
+    kind,
+    variant,
+    rest: random() * 2,
+    home: { x: home.x, y: home.y },
+    roam,
+    reload: 1 + random() * 2,
+  };
+}
+
+/**
+ * Reindeer and horses that run all over the midway, and elves in little groups,
+ * each group having a snowball fight round its own patch of snow.
+ */
+export function createCritters(
+  map: MidwayMap,
+  counts: { reindeer: number; horses: number; elves: number },
+  random: () => number,
+): Critter[] {
+  const tiles = openTiles(map);
+  const pick = (from: readonly Point[]) => from[Math.floor(random() * from.length)];
+  const centre = (tile: Point) => ({ x: tile.x + 0.5, y: tile.y + 0.5 });
+  const critters: Critter[] = [];
+  for (let i = 0; i < counts.reindeer; i++)
+    critters.push(createCritter('reindeer', centre(pick(tiles)), i, Infinity, random));
+  for (let i = 0; i < counts.horses; i++)
+    critters.push(createCritter('horse', centre(pick(tiles)), i, Infinity, random));
+
+  let home = centre(pick(tiles));
+  for (let i = 0; i < counts.elves; i++) {
+    if (i % ELVES_PER_FIGHT === 0) {
+      // A fight needs room to run about in.
+      for (let tries = 0; tries < 20; tries++) {
+        home = centre(pick(tiles));
+        if (tilesNear(tiles, home, ELF_ROAM).length >= 12) break;
+      }
+    }
+    const spot = pick(tilesNear(tiles, home, ELF_ROAM));
+    critters.push(createCritter('elf', centre(spot), i, ELF_ROAM, random, home));
+  }
+  return critters;
+}
+
+/** Critters rest a moment, then run off somewhere new within their roam. */
+export function updateCritter(
+  map: MidwayMap,
+  critter: Critter,
+  dt: number,
+  random: () => number,
+  tiles = openTiles(map),
+) {
+  if (critter.path.length > 0) {
+    if (followPath(critter, dt, CRITTER_SPEED[critter.kind])) critter.rest = 0.5 + random() * 2.5;
+    return;
+  }
+  critter.walking = false;
+  critter.rest -= dt;
+  if (critter.rest > 0) return;
+  const near = critter.roam === Infinity ? tiles : tilesNear(tiles, critter.home, critter.roam);
+  const tile = near[Math.floor(random() * near.length)];
+  critter.path = (tile && findPath(map, critter, tile)) ?? [];
+  critter.rest = 1;
+}
+
+/**
+ * Each elf whose snowball is ready throws one at the nearest other elf in
+ * range, turning to face them. Returns the snowballs thrown.
+ */
+export function throwSnowballs(critters: Critter[], dt: number, random: () => number): Snowball[] {
+  const elves = critters.filter((c) => c.kind === 'elf');
+  const thrown: Snowball[] = [];
+  for (const elf of elves) {
+    elf.reload -= dt;
+    if (elf.reload > 0) continue;
+    let target: Critter | undefined;
+    let nearest = SNOWBALL_RANGE;
+    for (const other of elves) {
+      const distance = Math.hypot(other.x - elf.x, other.y - elf.y);
+      if (other !== elf && distance > 0 && distance <= nearest) {
+        target = other;
+        nearest = distance;
+      }
+    }
+    if (!target) {
+      elf.reload = 0.5;
+      continue;
+    }
+    elf.reload = 1.5 + random() * 2.5;
+    face(elf, target.x - elf.x, target.y - elf.y);
+    thrown.push({ from: { x: elf.x, y: elf.y }, to: { x: target.x, y: target.y }, age: 0 });
+  }
+  return thrown;
+}
+
+/**
+ * Moves snowballs along for `dt` seconds and drops the ones that have landed.
+ * Returns where each landed one hit.
+ */
+export function updateSnowballs(snowballs: Snowball[], dt: number): Point[] {
+  const landed: Point[] = [];
+  for (const ball of snowballs) ball.age += dt;
+  for (let i = snowballs.length - 1; i >= 0; i--) {
+    if (snowballs[i].age < SNOWBALL_FLIGHT) continue;
+    landed.push(snowballs[i].to);
+    snowballs.splice(i, 1);
+  }
+  return landed;
+}
+
+/**
+ * Where a snowball is in its flight: a tile position, and its height above the
+ * ground as a fraction of the arc's peak (0 at both ends, 1 at the top).
+ */
+export function snowballAt(ball: Snowball): Point & { lift: number } {
+  const s = Math.min(1, ball.age / SNOWBALL_FLIGHT);
+  return {
+    x: ball.from.x + (ball.to.x - ball.from.x) * s,
+    y: ball.from.y + (ball.to.y - ball.from.y) * s,
+    lift: Math.sin(s * Math.PI),
+  };
+}

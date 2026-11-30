@@ -7,42 +7,54 @@ import {
   drawBooth,
   drawBunting,
   drawCloud,
+  drawCritter,
   drawFloaters,
   drawFrontHedge,
   drawField,
   drawGroundLayer,
   drawProp,
   drawSnow,
+  drawSnowball,
+  drawSplats,
   drawWalker,
   groundBounds,
   HORIZON,
   label,
   PLAYER_LOOK,
   propBounds,
+  SPLAT_LIFE,
   visitorLook,
   type Box,
   type Cloud,
   type Floater,
   type Snowflake,
+  type Splat,
   type GroundLayer,
 } from './render';
 import {
   boothInReach,
+  createCritters,
   createVisitors,
   createWalker,
   findPath,
   followPath,
   inputDirection,
   layoutMidway,
+  openTiles,
   pathToBooth,
+  snowballAt,
   strollTiles,
   toScreen,
+  throwSnowballs,
   toTile,
+  updateCritter,
+  updateSnowballs,
   updateVisitor,
   walk,
   type BoothSlot,
   type Point,
   type Prop,
+  type Snowball,
 } from './world';
 
 export interface MidwayOptions {
@@ -101,6 +113,11 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
   ];
   const strolls = strollTiles(map);
   const visitors = createVisitors(map, 9, Math.random);
+  // Reindeer and horses running about, and mini elves having snowball fights.
+  const roams = openTiles(map);
+  const critters = createCritters(map, { reindeer: 3, horses: 2, elves: 6 }, Math.random);
+  const snowballs: Snowball[] = [];
+  const splats: Splat[] = [];
   const clouds: Cloud[] = Array.from({ length: 9 }, (_, i) => ({
     x: i / 9 + Math.random() * 0.08,
     y: Math.random(),
@@ -249,6 +266,13 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     floaters.splice(0, floaters.length, ...floaters.filter((f) => f.age < 6));
   };
 
+  const updateSnowfight = (dt: number) => {
+    for (const splat of splats) splat.age += dt;
+    splats.splice(0, splats.length, ...splats.filter((s) => s.age < SPLAT_LIFE));
+    for (const hit of updateSnowballs(snowballs, dt)) splats.push({ ...hit, age: 0 });
+    snowballs.push(...throwSnowballs(critters, dt, Math.random));
+  };
+
   const updateCamera = (dt: number) => {
     const focus = toScreen(player.x, player.y);
     const margin = 40;
@@ -355,8 +379,22 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
       return { left: p.x - 10, right: p.x + 10, top: p.y - 40, bottom: p.y + 4 };
     };
 
+    const critterBox = (c: Point): Box => {
+      const p = toScreen(c.x, c.y);
+      return { left: p.x - 16, right: p.x + 16, top: p.y - 34, bottom: p.y + 4 };
+    };
+
     type Drawable = { depth: number; box: Box; draw: () => void };
     const drawables: Drawable[] = [
+      ...critters.map((c) => ({
+        depth: c.x + c.y,
+        box: critterBox(c),
+        draw: () => drawCritter(ctx, c),
+      })),
+      ...snowballs.map((ball) => {
+        const at = snowballAt(ball);
+        return { depth: at.x + at.y, box: critterBox(at), draw: () => drawSnowball(ctx, ball) };
+      }),
       ...visitors.map((v) => ({
         depth: v.x + v.y,
         box: walkerBox(v),
@@ -384,6 +422,7 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     drawFrontHedge(ctx, map);
     if (onScreen(archBounds(map))) faded(archBounds(map), Infinity, () => drawArch(ctx, map, t));
     drawBunting(ctx, map, t, visible);
+    drawSplats(ctx, splats);
     drawFloaters(ctx, floaters);
 
     // Snow falling in front of everything, still when motion is reduced.
@@ -433,6 +472,8 @@ export function startMidway(canvas: HTMLCanvasElement, options: MidwayOptions): 
     else player.walking = false;
 
     for (const visitor of visitors) updateVisitor(map, visitor, dt, Math.random, strolls);
+    for (const critter of critters) updateCritter(map, critter, dt, Math.random, roams);
+    updateSnowfight(dt);
 
     const reach = boothInReach(map, player);
     if (reach !== inReach) {
