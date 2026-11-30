@@ -1767,7 +1767,7 @@ function horse(ctx: Ctx, x: number, y: number, dir: number, swing: number, varia
   oval(ctx, hx + dir * 0.8, hy - 0.2, 0.6, 0.6, palette.ink);
 }
 
-function elfLook(n: number): Look {
+function walkingElfLook(n: number): Look {
   const green = n % 2 === 0;
   return {
     skin: palette.skins[n % palette.skins.length],
@@ -1784,7 +1784,11 @@ function elf(ctx: Ctx, x: number, y: number, critter: Critter, swing: number) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(0.62, 0.62);
-  person(ctx, 0, 0, elfLook(critter.variant), { swing, back: critter.facing === 'back', dir });
+  person(ctx, 0, 0, walkingElfLook(critter.variant), {
+    swing,
+    back: critter.facing === 'back',
+    dir,
+  });
   poly(
     ctx,
     [
