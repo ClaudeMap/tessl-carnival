@@ -11,6 +11,9 @@ import {
   isBlocked,
   layoutMidway,
   pathToBooth,
+  RINK_MARGIN,
+  SANTAS,
+  skaterAt,
   seededRandom,
   snowballAt,
   SNOWBALL_FLIGHT,
@@ -87,6 +90,20 @@ describe('layoutMidway', () => {
     for (let y = 6; y < map.height - 1; y++) {
       expect(isBlocked(map, map.avenueX, y)).toBe(false);
       expect(isBlocked(map, map.avenueX + 1, y)).toBe(false);
+    }
+  });
+
+  it('has an ice rink off the paths, however many games there are', () => {
+    for (const count of [0, 1, 9]) {
+      const map = layoutMidway(Array.from({ length: count }, (_, i) => `game-${i}`));
+      const rink = map.props.find((p) => p.kind === 'ice-rink')!;
+      expect(rink, `${count} games`).toBeDefined();
+      for (let y = rink.y; y < rink.y + rink.h; y++) {
+        for (let x = rink.x; x < rink.x + rink.w; x++) {
+          expect(map.ground[y * map.width + x], `${count} games: ${x},${y}`).toBe('grass');
+          expect(isBlocked(map, x, y)).toBe(true);
+        }
+      }
     }
   });
 
@@ -255,5 +272,45 @@ describe('snowballs', () => {
     expect(snowballAt(ball)).toEqual({ x: 4, y: 2, lift: 1 });
     expect(updateSnowballs(balls, SNOWBALL_FLIGHT)).toEqual([{ x: 6, y: 2 }]);
     expect(balls).toEqual([]);
+  });
+});
+
+describe('skating Santas', () => {
+  const rink = layoutMidway(['water-cannon']).props.find((p) => p.kind === 'ice-rink')!;
+  const times = Array.from({ length: 200 }, (_, i) => i * 0.37);
+  const santas = Array.from({ length: SANTAS }, (_, i) => i);
+
+  it('keeps every Santa on the ice, clear of the boards', () => {
+    for (const t of times) {
+      for (const i of santas) {
+        const s = skaterAt(rink, i, t);
+        expect(s.x).toBeGreaterThan(rink.x + RINK_MARGIN);
+        expect(s.x).toBeLessThan(rink.x + rink.w - RINK_MARGIN);
+        expect(s.y).toBeGreaterThan(rink.y + RINK_MARGIN);
+        expect(s.y).toBeLessThan(rink.y + rink.h - RINK_MARGIN);
+      }
+    }
+  });
+
+  it('never lets two Santas bump into each other', () => {
+    for (const t of times) {
+      const at = santas.map((i) => skaterAt(rink, i, t));
+      for (let a = 0; a < at.length; a++) {
+        for (let b = a + 1; b < at.length; b++) {
+          expect(Math.hypot(at[a].x - at[b].x, at[a].y - at[b].y)).toBeGreaterThan(0.3);
+        }
+      }
+    }
+  });
+
+  it('skates round the rink, gliding the way they face', () => {
+    for (const i of santas) {
+      const now = skaterAt(rink, i, 4);
+      const soon = skaterAt(rink, i, 4.05);
+      const moved = Math.hypot(soon.x - now.x, soon.y - now.y);
+      expect(moved).toBeGreaterThan(0.01);
+      expect(((soon.x - now.x) * now.dx + (soon.y - now.y) * now.dy) / moved).toBeGreaterThan(0.8);
+      expect(Math.hypot(now.dx, now.dy)).toBeCloseTo(1);
+    }
   });
 });
