@@ -48,7 +48,8 @@ export type PropKind =
   | 'planter'
   | 'balloons'
   | 'bunting-pole'
-  | 'billboard';
+  | 'billboard'
+  | 'ice-rink';
 
 export interface Prop extends Rect {
   kind: PropKind;
@@ -74,11 +75,13 @@ export interface MidwayMap {
 
 export const CART_KINDS = ['Popcorn', 'Cotton candy', 'Ice cream', 'Drinks'] as const;
 
-const MAP_WIDTH = 24;
+const MAP_WIDTH = 30;
 const AVENUE_X = 11;
 const FIRST_ROW_Y = 9;
 const ROW_SPACING = 3;
 const MIN_ROWS = 2;
+const RINK_X = 23;
+const RINK_SIZE = 6;
 
 /** Small seeded random numbers, for anything that should look random but stay put. */
 export function seededRandom(seed: number): () => number {
@@ -193,6 +196,8 @@ export function layoutMidway(gameIds: readonly string[]): MidwayMap {
   add('cart', 17, side + 4, 1, 1, 1);
   add('cart', 21, side + 4, 1, 1, 2);
   add('bench', 19, side + 5);
+  // Out east, past the tent: a winter wonderland ice rink full of skating Santas.
+  add('ice-rink', RINK_X, side - 1, RINK_SIZE, RINK_SIZE);
   // Each extra row of booths gets a little more scenery beside it.
   for (let band = 2; band < rows; band++) {
     const y = side + band * ROW_SPACING;
@@ -686,5 +691,42 @@ export function snowballAt(ball: Snowball): Point & { lift: number } {
     x: ball.from.x + (ball.to.x - ball.from.x) * s,
     y: ball.from.y + (ball.to.y - ball.from.y) * s,
     lift: Math.sin(s * Math.PI),
+  };
+}
+
+/** How many Santas skate round the ice rink. */
+export const SANTAS = 10;
+/** How far, in tiles, the Santas keep from the rink's boards. */
+export const RINK_MARGIN = 0.55;
+/** Lanes round the rink, from the boards inwards, as a fraction of the room there is. */
+const SKATE_LANES = [1, 0.74, 0.48] as const;
+/** How fast each lane goes round, in laps per second. */
+const LAP_SPEED = [0.07, 0.085, 0.1] as const;
+
+export interface Skater extends Point {
+  /** The tile direction the Santa is gliding in. */
+  dx: number;
+  dy: number;
+}
+
+/**
+ * Where Santa `i` is on the rink after `t` seconds. The Santas skate laps
+ * anticlockwise in lanes, weaving a little, each lane's Santas spread evenly
+ * round it so nobody bumps into anybody.
+ */
+export function skaterAt(rink: Rect, i: number, t: number): Skater {
+  const lane = i % SKATE_LANES.length;
+  const inLane = Math.ceil((SANTAS - lane) / SKATE_LANES.length);
+  const room = Math.min(rink.w, rink.h) / 2 - RINK_MARGIN - 0.06;
+  const radius = room * SKATE_LANES[lane] + Math.sin(t * 1.3 + i) * 0.06;
+  const angle =
+    -t * LAP_SPEED[lane] * Math.PI * 2 +
+    (Math.floor(i / SKATE_LANES.length) / inLane) * Math.PI * 2 +
+    lane;
+  return {
+    x: rink.x + rink.w / 2 + Math.cos(angle) * radius,
+    y: rink.y + rink.h / 2 + Math.sin(angle) * radius,
+    dx: Math.sin(angle),
+    dy: -Math.cos(angle),
   };
 }

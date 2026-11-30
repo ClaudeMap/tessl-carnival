@@ -60,6 +60,13 @@ export const palette = {
   elfGreen: '#2f9e5a',
   elfGreenShade: '#237a45',
 
+  // The ice rink, and the Santas skating on it.
+  ice: '#d6eef9',
+  iceShade: '#b3d8ec',
+  iceShine: '#f2fbff',
+  santaBelt: '#2e2420',
+  lights: [colors.stripeA, colors.accent, '#2b8ccc', '#7bd389'],
+
   skins: ['#f1c27d', '#c68642', '#8d5524', '#e0ac69', '#ffdbac'],
   hairs: ['#3b2219', '#1b1035', '#a55728', '#e6c35c', '#6b4429'],
   shirts: [colors.water, '#7bd389', '#b48ee0', colors.danger, '#2b8ccc', colors.stripeB],

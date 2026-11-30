@@ -3,6 +3,8 @@ import bannerUrl from './aidevcon-banner.png';
 import { palette } from './palette';
 import {
   CART_KINDS,
+  SANTAS,
+  skaterAt,
   toScreen,
   type BoothSlot,
   type MidwayMap,
@@ -10,6 +12,7 @@ import {
   type Prop,
   type Critter,
   type Rect,
+  type Skater,
   type Snowball,
   type Walker,
   snowballAt,
@@ -1578,6 +1581,7 @@ const PROP_HEIGHTS: Record<Prop['kind'], number> = {
   balloons: 52,
   'bunting-pole': 0,
   billboard: BILLBOARD_HEIGHT + 40,
+  'ice-rink': 52,
 };
 
 /** Roughly the screen box a prop is drawn in. */
@@ -1767,7 +1771,7 @@ function horse(ctx: Ctx, x: number, y: number, dir: number, swing: number, varia
   oval(ctx, hx + dir * 0.8, hy - 0.2, 0.6, 0.6, palette.ink);
 }
 
-function elfLook(n: number): Look {
+function walkingElfLook(n: number): Look {
   const green = n % 2 === 0;
   return {
     skin: palette.skins[n % palette.skins.length],
@@ -1784,7 +1788,11 @@ function elf(ctx: Ctx, x: number, y: number, critter: Critter, swing: number) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(0.62, 0.62);
-  person(ctx, 0, 0, elfLook(critter.variant), { swing, back: critter.facing === 'back', dir });
+  person(ctx, 0, 0, walkingElfLook(critter.variant), {
+    swing,
+    back: critter.facing === 'back',
+    dir,
+  });
   poly(
     ctx,
     [
@@ -1857,6 +1865,219 @@ export function drawSplats(ctx: Ctx, splats: readonly Splat[]) {
     }
   }
   ctx.globalAlpha = 1;
+}
+
+// ── The ice rink ──────────────────────────────────────────────────────────
+
+const BOARD_HEIGHT = 6;
+
+/** A Santa on skates: red suit, white beard, a bobble hat and a lean into the glide. */
+function santa(ctx: Ctx, skater: Skater, i: number, t: number) {
+  const [x, y] = at(skater.x, skater.y);
+  // Screen direction of the glide: x is (dx - dy), y is (dx + dy).
+  const dir = skater.dx - skater.dy < 0 ? -1 : 1;
+  const back = skater.dx + skater.dy < 0;
+  const push = Math.sin(t * 3.2 + i * 1.7);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(0.8, 0.8);
+  ctx.rotate(dir * 0.08);
+  const look = { skin: palette.skins[i % palette.skins.length], hair: palette.snow };
+  person(
+    ctx,
+    0,
+    0,
+    { ...look, shirt: palette.red, pants: palette.redShade },
+    {
+      swing: push * 0.9,
+      back,
+      dir,
+    },
+  );
+  // Skate blades under each boot.
+  for (const side of [-1, 1]) {
+    const foot = side * 1.6 - side * push * 1.6;
+    stroke(
+      ctx,
+      [
+        [foot - 1.6, -0.3],
+        [foot + 1.6, -0.3],
+      ],
+      palette.metalShade,
+      1,
+    );
+  }
+  // A wide belt with a gold buckle, and white fur down the front.
+  poly(
+    ctx,
+    [
+      [-4, -11],
+      [4, -11],
+      [4, -9.2],
+      [-4, -9.2],
+    ],
+    palette.santaBelt,
+  );
+  if (!back) {
+    oval(ctx, dir * 0.5, -10.1, 1.3, 1, palette.gold);
+    oval(ctx, dir * 0.5, -17.6, 3.8, 3.2, palette.snow);
+    oval(ctx, dir * 0.5, -19.6, 1.6, 0.8, palette.snow);
+  }
+  poly(
+    ctx,
+    [
+      [-4.4, -23],
+      [4.4, -23],
+      [-dir * 5.5, -31 + push * 0.6],
+    ],
+    palette.red,
+  );
+  oval(ctx, -dir * 5.5, -31 + push * 0.6, 1.8, 1.8, palette.snow);
+  ctx.fillStyle = palette.snow;
+  ctx.beginPath();
+  ctx.roundRect(-5, -24, 10, 2.4, 1.2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** A little fir in the middle of the rink, hung with twinkling lights. */
+function rinkTree(ctx: Ctx, x: number, y: number, t: number) {
+  const [px, py] = at(x, y);
+  oval(ctx, px + 3, py + 1, 9, 4, palette.shadow);
+  poly(
+    ctx,
+    [
+      [px - 1.5, py],
+      [px + 1.5, py],
+      [px + 1.5, py - 6],
+      [px - 1.5, py - 6],
+    ],
+    palette.woodDark,
+  );
+  for (const [base, top, half] of [
+    [6, 22, 11],
+    [16, 32, 9],
+    [26, 42, 6.5],
+  ] as const) {
+    poly(
+      ctx,
+      [
+        [px - half, py - base],
+        [px + half, py - base],
+        [px, py - top],
+      ],
+      palette.hedgeDark,
+    );
+    poly(
+      ctx,
+      [
+        [px - half * 0.2, py - base],
+        [px + half, py - base],
+        [px, py - top],
+      ],
+      palette.hedge,
+    );
+    oval(ctx, px, py - base, half * 0.8, 1.2, palette.snow);
+  }
+  for (let i = 0; i < 9; i++) {
+    const row = i % 3;
+    const lx = px + ((i * 7) % 9) - 4 - row;
+    const ly = py - 9 - row * 10 - (i % 2) * 3;
+    const color = palette.lights[(i + Math.floor(t * 2)) % palette.lights.length];
+    oval(ctx, lx, ly, 1.1, 1.1, color);
+  }
+  poly(
+    ctx,
+    [
+      [px, py - 46],
+      [px + 2, py - 42],
+      [px, py - 40],
+      [px - 2, py - 42],
+    ],
+    palette.gold,
+  );
+}
+
+/** One side of the rink's low boards, with a red rail and lights along the top. */
+function boards(ctx: Ctx, a: Point, b: Point, t: number, shade: string, salt: number) {
+  poly(
+    ctx,
+    [at(a.x, a.y), at(b.x, b.y), at(b.x, b.y, BOARD_HEIGHT), at(a.x, a.y, BOARD_HEIGHT)],
+    shade,
+  );
+  stroke(ctx, [at(a.x, a.y, BOARD_HEIGHT), at(b.x, b.y, BOARD_HEIGHT)], palette.red, 1.6);
+  const count = Math.round(Math.hypot(b.x - a.x, b.y - a.y) * 2);
+  for (let i = 1; i < count; i++) {
+    const s = i / count;
+    const [lx, ly] = at(lerp(a.x, b.x, s), lerp(a.y, b.y, s), BOARD_HEIGHT + 2);
+    const on = Math.sin(t * 3 + i * 1.3 + salt) > -0.3;
+    oval(
+      ctx,
+      lx,
+      ly,
+      1,
+      1,
+      on ? palette.lights[(i + salt) % palette.lights.length] : palette.cream,
+    );
+  }
+}
+
+/**
+ * A winter wonderland ice rink: low boards strung with lights, a lit fir in
+ * the middle and Santas skating laps round it.
+ */
+function iceRink(ctx: Ctx, prop: Prop, t: number) {
+  const x0 = prop.x + 0.15;
+  const y0 = prop.y + 0.15;
+  const x1 = prop.x + prop.w - 0.15;
+  const y1 = prop.y + prop.h - 0.15;
+  const corners = {
+    back: { x: x0, y: y0 },
+    right: { x: x1, y: y0 },
+    front: { x: x1, y: y1 },
+    left: { x: x0, y: y1 },
+  };
+  // Snow banked against the boards, then the two back sides.
+  poly(
+    ctx,
+    rectPoints({ x: x0 - 0.1, y: y0 - 0.1, w: x1 - x0 + 0.2, h: y1 - y0 + 0.2 }),
+    palette.snowShade,
+  );
+  boards(ctx, corners.left, corners.back, t, palette.cream, 0);
+  boards(ctx, corners.back, corners.right, t, palette.creamShade, 1);
+
+  // The ice, with a few skate-scored shines across it.
+  poly(ctx, rectPoints({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }), palette.ice);
+  const cx = prop.x + prop.w / 2;
+  const cy = prop.y + prop.h / 2;
+  const room = Math.min(prop.w, prop.h) / 2;
+  ctx.strokeStyle = palette.iceShade;
+  ctx.lineWidth = 1;
+  for (const r of [0.45, 0.62, 0.8]) {
+    const [ex, ey] = at(cx, cy);
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, r * room * ISO_RX, r * room * ISO_RY, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 6; i++) {
+    const sx = x0 + 0.4 + hash(i, prop.x, 3) * (x1 - x0 - 1.2);
+    const sy = y0 + 0.4 + hash(i, prop.y, 4) * (y1 - y0 - 1.2);
+    stroke(ctx, [at(sx, sy), at(sx + 0.6, sy - 0.2)], palette.iceShine, 1.4);
+  }
+
+  // The tree and the Santas, back to front.
+  const things = [
+    { depth: cx + cy, draw: () => rinkTree(ctx, cx, cy, t) },
+    ...Array.from({ length: SANTAS }, (_, i) => {
+      const skater = skaterAt(prop, i, t);
+      return { depth: skater.x + skater.y, draw: () => santa(ctx, skater, i, t) };
+    }),
+  ];
+  things.sort((a, b) => a.depth - b.depth).forEach((thing) => thing.draw());
+
+  // The front two sides of the boards stand in front of the skaters' boots.
+  boards(ctx, corners.left, corners.front, t, palette.cream, 2);
+  boards(ctx, corners.front, corners.right, t, palette.creamShade, 3);
 }
 
 // ── The gate ──────────────────────────────────────────────────────────────
@@ -2105,6 +2326,8 @@ export function drawProp(ctx: Ctx, prop: Prop, t: number) {
       return buntingPole(ctx, prop);
     case 'billboard':
       return billboard(ctx, prop, t);
+    case 'ice-rink':
+      return iceRink(ctx, prop, t);
   }
 }
 
