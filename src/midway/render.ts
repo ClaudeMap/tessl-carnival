@@ -1716,11 +1716,41 @@ export interface Snowflake {
   y: number;
   size: number;
   speed: number;
+  /** The elf's looks, chosen once when the flake is made. */
+  skin: string;
+  hat: string;
+  bobble: string;
+  tunic: string;
+  /** Where the elf is in its wobble, so they don't all tip together. */
+  wobble: number;
+}
+
+/** Picks a falling elf's looks from the palette. */
+export function elfLook(random: () => number) {
+  const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length) % list.length];
+  return {
+    skin: pick(palette.skins),
+    hat: pick(palette.elfHats),
+    bobble: pick(palette.elfBobbles),
+    tunic: pick(palette.elfTunics),
+    wobble: random() * Math.PI * 2,
+  };
+}
+
+/** Adds shapes to the path for `color`, so each colour is filled once a frame. */
+function batch(paths: Map<string, Path2D>, color: string) {
+  let path = paths.get(color);
+  if (!path) {
+    path = new Path2D();
+    paths.set(color, path);
+  }
+  return path;
 }
 
 /**
- * Snow falling over the whole view, in screen pixels. Each flake's x and y are
- * fractions of the view; `t` moves them down and sways them, wrapping round.
+ * Snow falling over the whole view, in screen pixels: each flake is a tiny elf.
+ * Each flake's x and y are fractions of the view; `t` moves them down, sways
+ * them and tips them gently, wrapping round. With `t` held still, so are they.
  */
 export function drawSnow(
   ctx: Ctx,
@@ -1729,18 +1759,55 @@ export function drawSnow(
   width: number,
   height: number,
 ) {
-  ctx.fillStyle = palette.snow;
-  ctx.globalAlpha = 0.85;
-  ctx.beginPath();
+  // Tunics, then faces, then hats, then bobbles, each batched by colour.
+  const layers = [new Map<string, Path2D>(), new Map(), new Map(), new Map()] as const;
   for (const f of flakes) {
     const y = (((f.y * height + t * f.speed) % height) + height) % height;
     const sway = Math.sin(t * 0.8 + f.x * 20) * 6;
     const x = (((f.x * width + sway) % width) + width) % width;
-    ctx.moveTo(x + f.size, y);
-    ctx.arc(x, y, f.size, 0, Math.PI * 2);
+    const tip = Math.sin(t * 1.6 + f.wobble) * 0.35;
+    const s = f.size * 1.1;
+    const cos = Math.cos(tip) * s;
+    const sin = Math.sin(tip) * s;
+    // From the elf's own units (one unit is about a pixel on a small elf) to the screen.
+    const at = (lx: number, ly: number): [number, number] => [
+      x + lx * cos - ly * sin,
+      y + lx * sin + ly * cos,
+    ];
+    const shape = (path: Path2D, points: [number, number][]) => {
+      const [first, ...rest] = points.map(([lx, ly]) => at(lx, ly));
+      path.moveTo(...first);
+      for (const p of rest) path.lineTo(...p);
+      path.closePath();
+    };
+    const dot = (path: Path2D, lx: number, ly: number, r: number) => {
+      const [cx, cy] = at(lx, ly);
+      path.moveTo(cx + r * s, cy);
+      path.arc(cx, cy, r * s, 0, Math.PI * 2);
+    };
+
+    shape(batch(layers[0], f.tunic), [
+      [-1, 0.6],
+      [1, 0.6],
+      [1.5, 2.8],
+      [-1.5, 2.8],
+    ]);
+    dot(batch(layers[1], f.skin), 0, -0.2, 1.05);
+    shape(batch(layers[2], f.hat), [
+      [-1.25, -0.6],
+      [1.25, -0.6],
+      [0.9, -1.8],
+      [1.9, -3.4],
+      [-0.3, -2],
+    ]);
+    dot(batch(layers[3], f.bobble), 1.9, -3.4, 0.45);
   }
-  ctx.fill();
-  ctx.globalAlpha = 1;
+  for (const layer of layers) {
+    for (const [color, path] of layer) {
+      ctx.fillStyle = color;
+      ctx.fill(path);
+    }
+  }
 }
 
 export interface Floater {
