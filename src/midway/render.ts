@@ -8,8 +8,11 @@ import {
   type MidwayMap,
   type Point,
   type Prop,
+  type Critter,
   type Rect,
+  type Snowball,
   type Walker,
+  snowballAt,
 } from './world';
 
 /**
@@ -1628,6 +1631,232 @@ export function drawWalker(ctx: Ctx, walker: Walker, look: Look, player = false,
     player,
     t,
   });
+}
+
+// ── Critters ──────────────────────────────────────────────────────────────
+
+/** A four-legged animal side on, facing `dir`, with its legs at `swing`. */
+function legs(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  dir: number,
+  swing: number,
+  spread: number,
+  top: number,
+  color: string,
+) {
+  for (const [offset, phase] of [
+    [spread, 1],
+    [spread - 2, -1],
+    [-spread + 2, 1],
+    [-spread, -1],
+  ] as const) {
+    const lx = x + dir * offset;
+    stroke(
+      ctx,
+      [
+        [lx, y - top],
+        [lx + dir * swing * phase * 2, y - 0.5],
+      ],
+      color,
+      1.6,
+    );
+  }
+}
+
+function reindeer(ctx: Ctx, x: number, y: number, dir: number, swing: number, variant: number) {
+  const bob = -Math.abs(swing) * 1.2;
+  oval(ctx, x, y, 8, 2.5, palette.shadow);
+  legs(ctx, x, y, dir, swing, 5, 9 - bob, palette.reindeerShade);
+  oval(ctx, x - dir * 7.5, y - 12.5 + bob, 1.6, 1.4, palette.snow);
+  oval(ctx, x, y - 11 + bob, 7.5, 3.8, palette.reindeer);
+  oval(ctx, x - dir * 1, y - 9.4 + bob, 4.5, 1.6, palette.antler);
+  stroke(
+    ctx,
+    [
+      [x + dir * 5, y - 12 + bob],
+      [x + dir * 8, y - 18 + bob],
+    ],
+    palette.reindeer,
+    3,
+  );
+  const hx = x + dir * 9.5;
+  const hy = y - 18.5 + bob;
+  for (const side of [-1, 1]) {
+    stroke(
+      ctx,
+      [
+        [hx - dir + side, hy - 2],
+        [hx - dir * 2 + side * 2.5, hy - 8],
+        [hx - dir * 3 + side * 4, hy - 10],
+      ],
+      palette.antler,
+      1.1,
+    );
+    stroke(
+      ctx,
+      [
+        [hx - dir * 2 + side * 2, hy - 6],
+        [hx + dir * 1 + side * 3, hy - 8],
+      ],
+      palette.antler,
+      1.1,
+    );
+  }
+  oval(ctx, hx, hy, 3.2, 2.3, palette.reindeer);
+  oval(ctx, hx + dir * 3, hy + 0.6, 1.3, 1.2, variant === 0 ? palette.red : palette.hoof);
+  oval(ctx, hx + dir * 0.6, hy - 0.8, 0.6, 0.6, palette.ink);
+}
+
+function horse(ctx: Ctx, x: number, y: number, dir: number, swing: number, variant: number) {
+  const coat = palette.horses[variant % palette.horses.length];
+  const mane = palette.manes[variant % palette.manes.length];
+  const bob = -Math.abs(swing) * 1.4;
+  oval(ctx, x, y, 9.5, 3, palette.shadow);
+  legs(ctx, x, y, dir, swing, 6, 11 - bob, coat);
+  stroke(
+    ctx,
+    [
+      [x - dir * 8, y - 14 + bob],
+      [x - dir * 11, y - 9 + bob + swing],
+    ],
+    mane,
+    2.4,
+  );
+  oval(ctx, x, y - 13 + bob, 9, 4.4, coat);
+  stroke(
+    ctx,
+    [
+      [x + dir * 6, y - 14 + bob],
+      [x + dir * 9, y - 21 + bob],
+    ],
+    coat,
+    4.5,
+  );
+  stroke(
+    ctx,
+    [
+      [x + dir * 4.5, y - 16 + bob],
+      [x + dir * 7.5, y - 23 + bob],
+    ],
+    mane,
+    1.8,
+  );
+  const hx = x + dir * 10;
+  const hy = y - 22 + bob;
+  poly(
+    ctx,
+    [
+      [hx - dir * 2, hy - 2.5],
+      [hx + dir * 5, hy + 0.5],
+      [hx + dir * 5, hy + 2.8],
+      [hx - dir * 1, hy + 2.5],
+    ],
+    coat,
+  );
+  poly(
+    ctx,
+    [
+      [hx - dir * 1.5, hy - 2.5],
+      [hx - dir * 0.5, hy - 5],
+      [hx + dir * 0.5, hy - 2],
+    ],
+    coat,
+  );
+  oval(ctx, hx + dir * 0.8, hy - 0.2, 0.6, 0.6, palette.ink);
+}
+
+function elfLook(n: number): Look {
+  const green = n % 2 === 0;
+  return {
+    skin: palette.skins[n % palette.skins.length],
+    hair: palette.hairs[(n * 3 + 1) % palette.hairs.length],
+    shirt: green ? palette.elfGreen : palette.red,
+    pants: green ? palette.red : palette.elfGreenShade,
+  };
+}
+
+/** A mini elf: a small person in a pointed hat with a bobble on the end. */
+function elf(ctx: Ctx, x: number, y: number, critter: Critter, swing: number) {
+  const dir = critter.flipped ? -1 : 1;
+  const hat = critter.variant % 2 === 0 ? palette.red : palette.elfGreen;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(0.62, 0.62);
+  person(ctx, 0, 0, elfLook(critter.variant), { swing, back: critter.facing === 'back', dir });
+  poly(
+    ctx,
+    [
+      [-4.6, -22],
+      [4.6, -22],
+      [-dir * 5, -32],
+    ],
+    hat,
+  );
+  oval(ctx, -dir * 5, -32, 1.8, 1.8, palette.snow);
+  ctx.fillStyle = palette.snow;
+  ctx.beginPath();
+  ctx.roundRect(-5, -23, 10, 2.2, 1);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawCritter(ctx: Ctx, critter: Critter) {
+  const p = toScreen(critter.x, critter.y);
+  const swing = critter.walking ? Math.sin(critter.stride * Math.PI * 2.6) : 0;
+  const dir = critter.flipped ? -1 : 1;
+  switch (critter.kind) {
+    case 'reindeer':
+      return reindeer(ctx, p.x, p.y, dir, swing, critter.variant);
+    case 'horse':
+      return horse(ctx, p.x, p.y, dir, swing, critter.variant);
+    case 'elf':
+      return elf(ctx, p.x, p.y, critter, swing);
+  }
+}
+
+/** How high, in world pixels, an elf throws from and gets hit, and the arc's peak above that. */
+const SNOWBALL_HAND = 7;
+const SNOWBALL_ARC = 18;
+
+export function drawSnowball(ctx: Ctx, ball: Snowball) {
+  const at = snowballAt(ball);
+  const p = toScreen(at.x, at.y);
+  oval(ctx, p.x, p.y, 1.8, 0.8, palette.shadow);
+  const z = SNOWBALL_HAND + at.lift * SNOWBALL_ARC;
+  oval(ctx, p.x, p.y - z, 2, 2, palette.snowShade);
+  oval(ctx, p.x - 0.4, p.y - z - 0.4, 1.6, 1.6, palette.snow);
+}
+
+export interface Splat extends Point {
+  /** Seconds since the snowball landed. */
+  age: number;
+}
+
+/** How long, in seconds, a snowball's splat lingers. */
+export const SPLAT_LIFE = 0.5;
+
+/** A puff of snow where a snowball landed, spreading and fading. */
+export function drawSplats(ctx: Ctx, splats: readonly Splat[]) {
+  for (const splat of splats) {
+    const s = Math.min(1, splat.age / SPLAT_LIFE);
+    const p = toScreen(splat.x, splat.y);
+    ctx.globalAlpha = 1 - s;
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2;
+      const r = 2 + s * 6;
+      oval(
+        ctx,
+        p.x + Math.cos(angle) * r,
+        p.y - SNOWBALL_HAND + Math.sin(angle) * r * 0.6 - s * 2,
+        1.2,
+        1.2,
+        palette.snow,
+      );
+    }
+  }
+  ctx.globalAlpha = 1;
 }
 
 // ── The gate ──────────────────────────────────────────────────────────────

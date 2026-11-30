@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   boothInReach,
   canStand,
+  createCritters,
   createVisitors,
   createWalker,
   findPath,
@@ -11,8 +12,14 @@ import {
   layoutMidway,
   pathToBooth,
   seededRandom,
+  snowballAt,
+  SNOWBALL_FLIGHT,
+  SNOWBALL_RANGE,
+  throwSnowballs,
   toScreen,
   toTile,
+  updateCritter,
+  updateSnowballs,
   updateVisitor,
   walk,
 } from './world';
@@ -179,5 +186,74 @@ describe('visitors', () => {
       expect(isBlocked(map, Math.floor(visitor.x), Math.floor(visitor.y))).toBe(false);
       expect(visitor.stride).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('critters', () => {
+  const counts = { reindeer: 3, horses: 2, elves: 6 };
+
+  it('brings reindeer, horses and elves to the midway', () => {
+    const map = layoutMidway(['water-cannon']);
+    const critters = createCritters(map, counts, seededRandom(2));
+    const kinds = critters.map((c) => c.kind);
+    expect(kinds.filter((k) => k === 'reindeer')).toHaveLength(3);
+    expect(kinds.filter((k) => k === 'horse')).toHaveLength(2);
+    expect(kinds.filter((k) => k === 'elf')).toHaveLength(6);
+  });
+
+  it('run about without running into anything, elves staying near their fight', () => {
+    const map = layoutMidway(['water-cannon']);
+    const random = seededRandom(3);
+    const critters = createCritters(map, counts, random);
+    for (let i = 0; i < 900; i++) {
+      for (const critter of critters) updateCritter(map, critter, 1 / 30, random);
+    }
+    for (const critter of critters) {
+      expect(isBlocked(map, Math.floor(critter.x), Math.floor(critter.y))).toBe(false);
+      expect(critter.stride).toBeGreaterThan(0);
+      if (critter.kind === 'elf') {
+        expect(Math.hypot(critter.x - critter.home.x, critter.y - critter.home.y)).toBeLessThan(
+          critter.roam + 1,
+        );
+      }
+    }
+  });
+});
+
+describe('snowballs', () => {
+  const map = layoutMidway(['water-cannon']);
+  const elfAt = (x: number, y: number) => {
+    const [elf] = createCritters(map, { reindeer: 0, horses: 0, elves: 1 }, seededRandom(4));
+    return { ...elf, x, y, reload: 0 };
+  };
+
+  it('are thrown by an elf at the nearest other elf in range', () => {
+    const thrower = elfAt(5, 5);
+    const near = elfAt(7, 5);
+    const far = elfAt(5, 5 + SNOWBALL_RANGE + 1);
+    const [horse] = createCritters(map, { reindeer: 0, horses: 1, elves: 0 }, seededRandom(5));
+    Object.assign(horse, { x: 5.5, y: 5 });
+    near.reload = far.reload = 10;
+    const thrown = throwSnowballs([thrower, near, far, horse], 0.1, seededRandom(6));
+    expect(thrown).toEqual([{ from: { x: 5, y: 5 }, to: { x: 7, y: 5 }, age: 0 }]);
+    expect(thrower.reload).toBeGreaterThan(0);
+  });
+
+  it('are not thrown with nobody in range', () => {
+    const thrown = throwSnowballs(
+      [elfAt(2, 2), elfAt(2, 2 + SNOWBALL_RANGE + 1)],
+      0.1,
+      Math.random,
+    );
+    expect(thrown).toEqual([]);
+  });
+
+  it('fly in an arc and land where they were aimed', () => {
+    const ball = { from: { x: 2, y: 2 }, to: { x: 6, y: 2 }, age: 0 };
+    const balls = [ball];
+    expect(updateSnowballs(balls, SNOWBALL_FLIGHT / 2)).toEqual([]);
+    expect(snowballAt(ball)).toEqual({ x: 4, y: 2, lift: 1 });
+    expect(updateSnowballs(balls, SNOWBALL_FLIGHT)).toEqual([{ x: 6, y: 2 }]);
+    expect(balls).toEqual([]);
   });
 });
